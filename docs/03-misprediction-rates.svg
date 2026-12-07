@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 370" role="img" aria-labelledby="title desc">
+  <title id="title">六个课程 trace 的分支误预测率</title>
+  <desc id="desc">每组从左到右为 Gshare、Tournament 和 Custom。六组中 Custom 的柱均最低，int_1 整体误预测率最高。</desc>
+  <rect width="750" height="370" fill="white"/>
+  <g font-family="system-ui, sans-serif" font-size="14" fill="#182535">
+    <text x="55" y="25" font-weight="600">误预测率（%）</text>
+    <path d="M55 301H724" stroke="#dbe3eb"/>
+    <text x="45" y="306" text-anchor="end">0</text>
+    <path d="M55 267H724" stroke="#dbe3eb"/>
+    <text x="45" y="272" text-anchor="end">2</text>
+    <path d="M55 233H724" stroke="#dbe3eb"/>
+    <text x="45" y="238" text-anchor="end">4</text>
+    <path d="M55 199H724" stroke="#dbe3eb"/>
+    <text x="45" y="204" text-anchor="end">6</text>
+    <path d="M55 165H724" stroke="#dbe3eb"/>
+    <text x="45" y="170" text-anchor="end">8</text>
+    <path d="M55 131H724" stroke="#dbe3eb"/>
+    <text x="45" y="136" text-anchor="end">10</text>
+    <path d="M55 97H724" stroke="#dbe3eb"/>
+    <text x="45" y="102" text-anchor="end">12</text>
+    <path d="M55 63H724" stroke="#dbe3eb"/>
+    <text x="45" y="68" text-anchor="end">14</text>
+    <rect x="78" y="286.971" width="20" height="14.029" fill="#67748b"/>
+    <rect x="100" y="284.153" width="20" height="16.847" fill="#3479a5"/>
+    <rect x="122" y="288.712" width="20" height="12.288" fill="#197354"/>
+    <text x="110" y="324" text-anchor="middle">fp_1</text>
+    <rect x="190" y="272.475" width="20" height="28.525" fill="#67748b"/>
+    <rect x="212" y="245.818" width="20" height="55.182" fill="#3479a5"/>
+    <rect x="234" y="297.275" width="20" height="3.725" fill="#197354"/>
+    <text x="222" y="324" text-anchor="middle">fp_2</text>
+    <rect x="302" y="65.740" width="20" height="235.260" fill="#67748b"/>
+    <rect x="324" y="86.422" width="20" height="214.578" fill="#3479a5"/>
+    <rect x="346" y="174.257" width="20" height="126.743" fill="#197354"/>
+    <text x="334" y="324" text-anchor="middle">int_1</text>
+    <rect x="414" y="293.858" width="20" height="7.142" fill="#67748b"/>
+    <rect x="436" y="293.766" width="20" height="7.234" fill="#3479a5"/>
+    <rect x="458" y="296.938" width="20" height="4.062" fill="#197354"/>
+    <text x="446" y="324" text-anchor="middle">int_2</text>
+    <rect x="526" y="187.170" width="20" height="113.830" fill="#67748b"/>
+    <rect x="548" y="257.129" width="20" height="43.871" fill="#3479a5"/>
+    <rect x="570" y="299.866" width="20" height="1.134" fill="#197354"/>
+    <text x="558" y="324" text-anchor="middle">mm_1</text>
+    <rect x="638" y="128.653" width="20" height="172.347" fill="#67748b"/>
+    <rect x="660" y="156.785" width="20" height="144.215" fill="#3479a5"/>
+    <rect x="682" y="207.481" width="20" height="93.519" fill="#197354"/>
+    <text x="670" y="324" text-anchor="middle">mm_2</text>
+    <rect x="179" y="343" width="13" height="13" fill="#67748b"/>
+    <text x="199" y="355">Gshare</text>
+    <rect x="318" y="343" width="13" height="13" fill="#3479a5"/>
+    <text x="338" y="355">Tournament</text>
+    <rect x="457" y="343" width="13" height="13" fill="#197354"/>
+    <text x="477" y="355">Custom</text>
+  </g>
+</svg>
