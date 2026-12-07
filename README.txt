@@ -1,3 +1,4 @@
+# Deprecated Version
 # CSE240A Branch Predictor Project
 
 ## Table of Contents

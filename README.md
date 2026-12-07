@@ -1,87 +1,52 @@
 # CSE240A Branch Predictor Project
 
 ## Table of Contents
-  * [Introduction](#introduction)
-  * [Code Integrity](#code-integrity)
-  * [Get started](#get-started)
-  * [Working with Docker](#working-with-docker)
-  * [Traces](#traces)
-  * [Running your predictor](#running-your-predictor)
-  * [Implementing the predictors](#implementing-the-predictors)
+- [CSE240A Branch Predictor Project](#cse240a-branch-predictor-project)
+  - [Table of Contents](#table-of-contents)
+  - [Introduction](#introduction)
+  - [Code Integrity](#code-integrity)
+  - [Get Started](#get-started)
+  - [Traces](#traces)
+  - [Running Your Predictor](#running-your-predictor)
+  - [Implementing the Predictors](#implementing-the-predictors)
     - [Gshare](#gshare)
     - [Tournament](#tournament)
     - [Custom](#custom)
-    - [Things to note](#things-to-note)
-  * [Grading](#grading)
-    - [Grading the custom predictor](#grading-the-custom-predictor)
-  * [Turn-in Instructions](#turn-in-instructions)
+    - [Things to Note](#things-to-note)
+  - [Grading](#grading)
+    - [Grading the Custom Predictor](#grading-the-custom-predictor)
+  - [Report Guidelines](#report-guidelines)
+  - [Turn-in Instructions](#turn-in-instructions)
 
 ## Introduction
 
-As we’ve discussed in class, branch prediction is critical to performance in modern processors.  An accurate branch predictor ensures that the front-end of the machine is capable of feeding the back-end with correct-path instructions. Beyond its criticality in processor execution, branch prediction is an interesting problem.  How do you make accurate predictions on little data using small, fast hardware structures.
+As we’ve discussed in class, branch prediction is critical to performance in modern processors. An accurate branch predictor ensures that the front-end of the machine is capable of feeding the back-end with correct-path instructions. Beyond its criticality in processor execution, branch prediction is an interesting problem: how do you make accurate predictions on little data using small, fast hardware structures?
 
-For this Project you will be implementing various branch predictors in a simulated environment.  We have provided a starting framework to help you design your predictors.  The framework (main.c) will perform all of the command-line switches as well as the reading in of the trace files.  You will implement your predictors by completing all of the TODOs in the predictor.c file.  Note that this is the only file in which you are able to make changes, as it will be the only file of yours we use for grading.
+For this project, you will be implementing various branch predictors in a simulated environment. We have provided a starting framework to help you design your predictors. The framework (`main.c`) handles command-line switches as well as reading in the trace files. You will implement your predictors by completing all of the TODOs in the `predictor.c` file. We strongly recommend keeping your changes confined to `predictor.c` so your implementation stays clean and easy to inspect if source code is requested later.
+
+For additional background, refer to the **Lecture 8** video/notes and the **TA discussion session** recording posted on the course website.
 
 ## Code Integrity
 
-Please make sure you do not copy a single line of code from any source.  Not from other students, not from the web, not from anywhere.  We have very sophisticated tools to discover if you did.  This is a graduate class and we have the very highest expectations for integrity.  You should expect that if you do so, even in very small amounts, you will be caught, you will be asked to leave the program, and if an international student, required to leave the country.
+Please make sure you do not copy a single line of code from any source outside your team—not from other students/teams, not from the web, not from anywhere. We have very sophisticated tools to detect plagiarism. This is a graduate class and we have the highest expectations for academic integrity. Violations will result in severe disciplinary action, including dismissal from the program.
 
 ## Get Started
 
-As mentioned, we provide a starting framework to help you design your predictors. The source code (including some traces for testing) is in github and you can get it with `git clone https://github.com/prannoy/CSE240A.git`.
+We provide a starting framework (including test traces) on GitHub. You can clone it with:
 
-Alternatively, you can download it from [our github page](https://github.com/prannoy/CSE240A.git).
-
-You have the option to write your project in C, C++ or Python. We only provide a framework written in C and we strongly recommend you use it, primarily to ensure compatibility with our autograder.
-
-If you decide to use some of the other supported languages, you will have to implement everything. You also have to make sure that running `make` in the src directory generates an executable named 'predictor'. During grading, our script will run a `make clean`, followed by a `make` command. Make sure that this step is not going to delete your code, especially if you are writing it in Python. Finally, make sure that your project runs with the exact same commands as this document describes. Python submissions must run with `./predictor`, without requiring `python ./predictor`. You can submit a custom Makefile to serve the needs of your code.
-
-## Working with Docker
-
-Your projects will be graded using gradescope and an automatic grader based on Docker. The compiler used by the autograder is gcc-5.4, and runs Ubuntu 16.04. You should be able to develop this project on your own machines, but in case you want to ensure compatibility with our autograder, we provide a Docker image with the same configuration.
-
-You will first have to install Docker (for simplicity consider Docker a very lightweight VM) on your machine (or in a VM), following the instructions found [here](https://docs.docker.com/get-started/). Once installed, you can pull our image by opening a shell (for Windows machines, powershell seems to work better than the cmd prompt) and typing:
-
-```
-docker pull prodromou87/ucsd_cse240a
+```bash
+git clone [https://github.com/prannoy/CSE240A.git](https://github.com/prannoy/CSE240A.git)
 ```
 
-This command will download and build our docker image. It will take a while, but you only have to do this step once. To verify that you have the image, you can run `docker images` and check the the image is listed.
+Alternatively, you can download it directly from [the GitHub page](https://github.com/prannoy/CSE240A.git).
 
-Once you have it, you can start an interactive shell in Docker with
-
-```
-docker run --rm -it prodromou87/ucsd_cse240a
-
-The --rm flag will delete the running container once
-you exit it so it doesn't keep consuming resources
-from the host machine.
-
-The -it flag will start an interactive session so it's
-necessary if you want a shell to work with.
-```
-
-
-For development purposes, you will want to mount the project directory in Docker so you can see your code, compile and run it. To do that, you change the previous instruction slightly:
-
-```
-docker run --rm -it -v /path/to/project/directory:/path/
-to/mount/point prodromou87/ucsd_cse240a
-
-Windows users will have to write the path as follows (No-
-  tice the lowercase 'c'):
-
-docker run --rm -it -v //c/path/to/project/directory:/path
-/to/mount/point prodromou87/ucsd_cse240a
-```
-
-If necessary, you can mount more directories with multiple `-v` flags. Once you get a shell, you can confirm the folder has been mounted with `ls /path/to/mount/point`. You can now compile and run your project following the instructions provided in this document. You can also modify the code on your host machine using your preferred editor and only switch to docker for compiling/running. You don't need to restart docker every time since changes in the mounted directory will immediately be visible in Docker.
+You have the option to write your project in C, C++, or Python. We only provide a framework written in C and strongly recommend using it. If you choose another supported language, you will need to implement the trace reading and evaluation harness yourself, ensuring that the predictor behavior and reported metrics match the specification in this document.
 
 ## Traces
 
-These predictors will make predictions based on traces of real programs.  Each line in the trace file contains the address of a branch in hex as well as its outcome (Not Taken = 0, Taken = 1):
+These predictors make predictions based on traces of real programs. Each line in a trace file contains the address of a branch in hex as well as its outcome (`Not Taken = 0`, `Taken = 1`):
 
-```
+```text
 <Address> <Outcome>
 Sample Trace from int_1:
 
@@ -91,27 +56,28 @@ Sample Trace from int_1:
 0x40d81e 0
 ```
 
-We provide test traces to you to aid in testing your project but we strongly suggest that you create your own custom traces to use for debugging.
+We provide **6 test traces** with the starter code for development and final evaluation. We also strongly encourage you to create small custom traces to aid in debugging.
 
+## Running Your Predictor
 
-## Running your predictor
+To build your predictor, run `make` in the `src/` directory of the project. You can then run the program on an uncompressed trace as follows:
 
-In order to build your predictor you simply need to run `make` in the src/ directory of the project.  You can then run the program on an uncompressed trace as follows:   
-
-`./predictor <options> [<trace>]`
-
-If no trace file is provided then the predictor will read in input from STDIN. Some of the traces we provided are rather large when uncompressed so we have distributed them compressed with bzip2 (included in the Docker image).  If you want to run your predictor on a compressed trace, then you can do so by doing the following:
-
-`bunzip2 -kc trace.bz2 | ./predictor <options>`
-
-In either case the `<options>` that can be used to change the type of predictor
-being run are as follows:
-
+```bash
+./predictor <options> [<trace>]
 ```
+
+If no trace file is provided, the predictor will read input from `STDIN`. Because the provided traces are large when uncompressed, they are distributed compressed with `bzip2`. To run your predictor on a compressed trace, use:
+
+```bash
+bunzip2 -kc trace.bz2 | ./predictor <options>
+```
+
+The available `<options>` are:
+
+```text
   --help       Print usage message
   --verbose    Outputs all predictions made by your
-               mechanism. Will be used for correctness
-               grading.
+               mechanism (useful for local debugging).
   --<type>     Branch prediction scheme. Available
                types are:
         static
@@ -119,105 +85,129 @@ being run are as follows:
         tournament:<# ghistory>:<# lhistory>:<# index>
         custom
 ```
-An example of running a gshare predictor with 10 bits of history would be:   
 
-`bunzip2 -kc ../traces/int1_bz2 | ./predictor --gshare:10`
+For example, to run a Gshare predictor with 10 bits of history on `int_1.bz2`:
 
-
-## Implementing the predictors
-
-There are 3 methods which need to be implemented in the predictor.c file.
-They are: **init_predictor**, **make_prediction**, and **train_predictor**.
-
-`void init_predictor();`
-
-This will be run before any predictions are made.  This is where you will initialize any data structures or values you need for a particular branch predictor 'bpType'.  All switches will be set prior to this function being called.
-
-`uint8_t make_prediction(uint32_t pc);`
-
-You will be given the PC of a branch and are required to make a prediction of TAKEN or NOTTAKEN which will then be checked back in the main execution loop. You may want to break up the implementation of each type of branch predictor into separate functions to improve readability.
-
-`void train_predictor(uint32_t pc, uint8_t outcome);`
-
-Once a prediction is made a call to train_predictor will be made so that you can update any relevant data structures based on the true outcome of the branch. You may want to break up the implementation of each type of branch predictor into separate functions to improve readability.
-
-#### Gshare
-
+```bash
+bunzip2 -kc ../traces/int_1.bz2 | ./predictor --gshare:10
 ```
+
+## Implementing the Predictors
+
+There are 3 functions that need to be implemented in `predictor.c`: **`init_predictor`**, **`make_prediction`**, and **`train_predictor`**.
+
+```c
+void init_predictor();
+```
+This runs before any predictions are made. Initialize any data structures or state needed for the selected branch predictor `bpType`. All command-line switches are set prior to this function being called.
+
+```c
+uint8_t make_prediction(uint32_t pc);
+```
+Given the PC of a branch, return a prediction of `TAKEN` or `NOTTAKEN`, which will be checked in the main execution loop. Consider separating each predictor's logic into helper functions for readability.
+
+```c
+void train_predictor(uint32_t pc, uint8_t outcome);
+```
+Called immediately after a prediction is made so you can update your predictor's internal state based on the true outcome of the branch.
+
+### Gshare
+
+```text
 Configuration:
-    ghistoryBits    // Indicates the length of Global History kept
+    ghistoryBits    // Length of Global History kept
 ```
-The Gshare predictor is characterized by XORing the global history register with the lower bits (same length as the global history) of the branch's address.  This XORed value is then used to index into a 1D BHT of 2-bit predictors.
 
-#### Tournament
-```
+The Gshare predictor XORs the global history register with the lower bits (same length as `ghistoryBits`) of the branch PC. This XORed value indexes into a 1D Branch History Table (BHT) of 2-bit saturating counters.
+
+### Tournament
+
+```text
 Configuration:
-    ghistoryBits    // Indicates the length of Global History kept
-    lhistoryBits    // Indicates the length of Local History kept in the PHT
-    pcIndexBits     // Indicates the number of bits used to index the PHT
+    ghistoryBits    // Length of Global History kept
+    lhistoryBits    // Length of Local History kept in the PHT
+    pcIndexBits     // Number of PC bits used to index the PHT
 ```
 
-You will be implementing the Tournament Predictor popularized by the Alpha 21264.  The difference between the Alpha 21264's predictor and the one you will be implementing is that all of the underlying counters in yours will be 2-bit predictors.  You should NOT use a 3-bit counter as used in one of the structure of the Alpha 21264's predictor.  See the Alpha 21264 paper for more information on the general structure of this predictor.  The 'ghistoryBits' will be used to size the global and choice predictors while the 'lhistoryBits' and 'pcIndexBits' will be used to size the local predictor.
+Implement the Tournament Predictor popularized by the Alpha 21264, with one key modification: **all underlying counters must be 2-bit saturating counters** (do NOT use the 3-bit counters used in one of the structures of the original Alpha 21264). Refer to the Alpha 21264 paper for the general architecture. `ghistoryBits` sizes the global and choice predictors, while `lhistoryBits` and `pcIndexBits` size the local predictor.
 
-#### Custom
+### Custom
 
-Now that you have implemented 3 other predictors with rigid requirements, you now have the opportunity to be creative and design your own predictor.  The only requirement is that the total size of your custom predictor must not exceed (64K + 256) bits (not bytes) of stored data and that your custom predictor must outperform both the Gshare and Tournament predictors (details below).
+Design your own branch predictor. The two requirements are:
+1. Total stored state must **not exceed `(64K + 256)` bits** (i.e., `65,792` bits, **not** bytes).
+2. Your custom predictor must outperform both the Gshare and Tournament baselines (see [Grading the Custom Predictor](#grading-the-custom-predictor)).
 
-#### Things to note
+You must explicitly document and calculate the exact bit usage of every data structure in your custom predictor inside your final report.
 
-All history should be initialized to NOTTAKEN.  History registers should be updated by shifting in new history to the least significant bit position.
-```
-Ex. 4 bits of history, outcome of next branch is NT
-  T NT T NT   <<  NT
-  Result: NT T NT NT
-```
-```
-All 2-bit predictors should be initialized to WN (Weakly Not Taken).
-They should also have the following state transitions:
+### Things to Note
 
-        NT      NT      NT
-      ----->  ----->  ----->
-    ST      WT      WN      SN
-      <-----  <-----  <-----
-        T       T       T
-```
-
-The Choice Predictor used to select which predictor to use in the Alpha 21264 Tournament predictor should be initialized to Weakly select the Global Predictor.
+- All history registers must be initialized to `NOTTAKEN` (`0`).
+- History registers must be updated by shifting new outcomes into the **least significant bit (LSB)** position:
+  ```text
+  Ex. 4 bits of history, outcome of next branch is NT
+    T NT T NT   <<  NT
+    Result: NT T NT NT
+  ```
+- All 2-bit predictors must be initialized to **`WN` (Weakly Not Taken)** and follow these state transitions:
+  ```text
+          NT      NT      NT
+        ----->  ----->  ----->
+      ST      WT      WN      SN
+        <-----  <-----  <-----
+          T       T       T
+  ```
+- The **Choice Predictor** in the Tournament predictor must be initialized to **Weakly select the Global Predictor**.
 
 ## Grading
 
-All grading will be done with respect to your predictor's Misprediciton Rate, as well as its correctness (for Gshare and Tournament) compared to our implementation.
+The project is worth **100 points total** (**32% of the course grade**), split evenly between implementation results and the final report:
 
-You get 10 points for correctness of the gshare and tournament predictors (20 points max grade for correctness). If your predictions match the correct output, you get full points. You get 15 points if your custom predictor beats one of the other two (gshare and tournament), and +15 points (30 total) if you beat both of them.
+1. **Project Implementation — 50 points** *(graded based on the accuracy/misprediction numbers reported in your final report)*
+   - **Gshare:** 10 points (correctness compared to the reference implementation)
+   - **Tournament:** 10 points (correctness compared to the reference implementation)
+   - **Custom Predictor:** 30 points (see breakdown below)
+2. **Final Report — 50 points**
+   - Completeness across all required subheadings
+   - Clear explanation, analysis, and accurate reporting of all experimental results and memory calculations
 
-Finally, the 6 best custom predictors (in terms of misprediction rate), will receive extra points. First place gets 6 points, second place gets 5, third gets 4 and so on. **The maximum grade is 56. If your custom predictor does not rank in the top 6, the maximum score you can get is 50/56.**
+### Grading the Custom Predictor
 
-If you are ranked in the top 6, we need a clear description (in comments in your code) of the number of bits you are using. For example, write something like: I implemented **[X]** as my custom predictor. **[Brief description of how it works]**. This predictor uses two structures. The first one is **[variable name in code]** and the second is **[variable name]**. Then for each structure present the math to calculate its size. We will verify its correctness before you receive the bonus points. Adjust the above text as necessary.
+Your custom predictor will be evaluated against two baseline configurations across **all 6 provided traces**:
+- **Gshare baseline:** `--gshare:13` (13 bits of global history; the largest Gshare fitting a 16 Kbit budget)
+- **Tournament baseline:** `--tournament:9:10:10` (9 bits of global history, 10 bits of local history, 10 PC index bits; ~14 Kbits)
 
-You should do most of your development on your own machine. If you face any issues when you submit your project in gradescope, try to run your project in our Docker image to ensure compatibility with the autograder, or post the error message in Piazza.
+**Points breakdown (30 points total):**
+- **15 points** for beating `--gshare:13` on **all 6 traces** (**7.5 points** for beating it on at least 3 traces)
+- **15 points** for beating `--tournament:9:10:10` on **all 6 traces** (**7.5 points** for beating it on at least 3 traces)
 
-#### Grading the custom predictor
+**Memory Constraint:** Your custom predictor must use no more than **`64K + 256` bits** (`65,792` bits) of storage, and you must clearly show the exact memory calculation in your report.
 
-We will be comparing your custom predictor against a Gshare predictor with 13 bits of global history (--global:13), which is the largest possible Gshare that fits the 16kb budget. We will also be comparing it against a Tournament predictor of about 14kb. This predictor uses 9 bits of global history, 10 bits of local history and 10 PC bits (--tournamet:9:10:10). These are the two predictors you have to outperform.
+## Report Guidelines
 
-For each predictor (gshare:13, tournament:9:10:10 and your custom predictor), we will calculate the average missprediction rate accross all 12 of our traces. Out of those 12, six are visible to you and provided along with the starter code to use during development. The remaining six will remain hidden. Your predictor's average missprediction rate must be better (lower) than the other two to get all the points (minus the bonus points for top ranked predictors).
+Follow the formatting instructions provided under **Projects** on the class website, and keep your report to **4–6 pages**. Make sure to include all of the following sections (you may add additional subheadings if helpful):
 
-## Turn-in instructions
+1. **Introduction**
+   - Briefly introduce branch prediction: why it is used, how it works, its advantages, disadvantages, and current trends.
+   - Give a high-level overview of what you did in this project.
+2. **Implementation**
+   - For each predictor below, explain its **working mechanism, advantages, disadvantages, and historical evolution**:
+     - **(i) G-Share**
+     - **(ii) Tournament**
+     - **(iii) Custom Predictor** *(must also include a clear breakdown of total memory usage proving it stays within `64K + 256` bits)*
+3. **Observation**
+   - Tabulate the accuracy (and/or misprediction rate) obtained for **every trace** across **each of the 3 predictors**.
+   - Perform a comparative study across the implementations, draw conclusions from your observations, and explain the underlying reasons for the performance differences.
+   - Include graphs or charts to illustrate trends clearly.
+4. **Results and Conclusion**
+   - Summarize the final results, briefly interpret your key findings, and conclude by recapping the overall work completed.
+5. **References**
+   - Cite all papers, lectures, and resources used in completing the project.
 
-**DUE: Nov 12 2019 - Submissions after 11:59:59 PM are considered late**
+## Turn-in Instructions
 
- A project is considered late at 12:00:01 AM (Which is 1 second past Midnight).
+**DUE: Dec 9, 2026 — Submissions after 11:59:59 PM are considered late.**  
+*(A submission at 12:00:01 AM is considered late.)*
 
-To submit your project, compress the 'src' folder in a **.zip** (not .rar) file and upload it in gradescope. Select only the source files required for compilation and nothing else (binaries, traces etc should not be submitted). This will trigger our autograder to begin grading. You are allowed to submit multiple times.
-
-Gradescope has a time limit for autograders. Make sure that your code does not do anything unnecessary. For comparison purposes, we will announce our implementation's running time as soon as we optimize it.
-
-Our autograder runs two sets of tests:
-
-We first ensure that your code is compatible with our autograder. If your code fails any of these tests, you will be notified immediately, so don't leave the screen before you see the grading outcome. Specifically, this set of tests checks that:
-  - `make` produces an executable named `predictor`
-  - The output produced by your executable has the expected format
-
-Once you pass the compatibility test, we grade the output produced by your code. You will be able to see your score on some of our test cases, but some will be hidden. Your overall grade will not be visible until after the project's due date.
-
-**Note:** Gradescope expects pass/fail tests but we will be reporting percentages. If you don't score 100%, Gradescope considers it a failed tests. Do not be concerned when you see failed tests (but be concerned if your score is low and re-submit)
+- **What to submit:** Upload your **Project Report** to **Gradescope**.
+- **Team submissions:** If you are working in a team, only **one** report needs to be submitted per team (make sure all team members are added on Gradescope).
+- **Source code policy:** Submitting source code is **not** required. However, keep your complete, runnable codebase archived—the course staff may request your source code later if the report alone is not sufficient to determine your grade.
