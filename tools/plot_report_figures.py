@@ -1,8 +1,7 @@
-"""Draw the report's PDF figures from measure_custom_banks.py JSON output."""
+"""Draw report and draft figures from measure_custom_banks.py JSON output."""
 
 import argparse
 import json
-from math import log10
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -12,6 +11,8 @@ INK = colors.HexColor("#202529")
 GRID = colors.HexColor("#d0d5d9")
 ACCENT = colors.HexColor("#17686b")
 BASELINES = ("--gshare:13", "--tournament:9:10:10")
+SERIES = ("Gshare", "Tournament", "Custom")
+BAR_COLORS = ("#aeb9c4", "#657789", "#17686b")
 
 
 def label(pdf, x, y, text, size=9, align="left"):
@@ -25,53 +26,69 @@ def label(pdf, x, y, text, size=9, align="left"):
         pdf.drawString(x, y, text)
 
 
-def marker(pdf, x, y, series):
-    pdf.setLineWidth(0.9)
-    pdf.setStrokeColor(INK if series < 2 else ACCENT)
-    pdf.setFillColor(colors.white if series == 0 else INK if series == 1 else ACCENT)
-    if series == 0:
-        pdf.circle(x, y, 2.65, stroke=1, fill=1)
-    elif series == 1:
-        pdf.rect(x - 2.45, y - 2.45, 4.9, 4.9, stroke=1, fill=1)
-    else:
-        path = pdf.beginPath()
-        path.moveTo(x, y + 3.9)
-        path.lineTo(x + 3.15, y - 2.2)
-        path.lineTo(x - 3.15, y - 2.2)
-        path.close()
-        pdf.drawPath(path, stroke=1, fill=1)
+def misprediction_rates(row):
+    errors = row["baseline_comparison"]["baseline_errors"]
+    counts = [errors[name] for name in BASELINES] + [row["misses"]]
+    return [100 * count / row["branches"] for count in counts]
 
 
 def rate_plot(rows, output):
-    pdf = canvas.Canvas(str(output), pagesize=(242, 207), invariant=1)
+    pdf = canvas.Canvas(str(output), pagesize=(242, 190), invariant=1)
     pdf.setTitle("Branch misprediction rates by trace")
-    left, right = 35, 232
-
-    def x(rate):
-        return left + (right - left) * log10(rate / 0.05) / log10(20 / 0.05)
-
-    for tick in (0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20):
+    left, right, bottom = 25, 235, 23
+    points_per_percent = 9
+    group_width = (right - left) / len(rows)
+    label(pdf, left, 161, "Misprediction rate (%)")
+    for tick in range(0, 15, 2):
+        y = bottom + tick * points_per_percent
         pdf.setStrokeColor(GRID)
         pdf.setLineWidth(0.4)
-        pdf.line(x(tick), 40, x(tick), 175)
-        label(pdf, x(tick), 27, f"{tick:g}", 8, "center")
-    label(pdf, (left + right) / 2, 10, "Misprediction rate (%) on a log scale", 9, "center")
+        pdf.line(left, y, right, y)
+        label(pdf, left - 5, y - 2.7, str(tick), 8, "right")
 
     for index, row in enumerate(rows):
-        y = 164 - (index * 22)
-        label(pdf, 29, y - 3, row["trace"], align="right")
-        errors = row["baseline_comparison"]["baseline_errors"]
-        counts = [errors[name] for name in BASELINES] + [row["misses"]]
-        rates = [100 * count / row["branches"] for count in counts]
-        for series, (rate, offset) in enumerate(zip(rates, (6, 0, -6))):
-            marker(pdf, x(rate), y + offset, series)
+        center = left + group_width * (index + 0.5)
+        for offset, rate, color in zip((-8, 0, 8), misprediction_rates(row), BAR_COLORS):
+            pdf.setFillColor(colors.HexColor(color))
+            pdf.rect(center + offset - 3.5, bottom, 7, rate * points_per_percent,
+                     stroke=0, fill=1)
+        label(pdf, center, 10, row["trace"], 9, "center")
 
-    for series, (x_pos, name) in enumerate(
-        ((38, "Gshare"), (99, "Tournament"), (174, "Custom"))
-    ):
-        marker(pdf, x_pos, 191, series)
-        label(pdf, x_pos + 6, 188, name)
+    for x, name, color in zip((36, 95, 174), SERIES, BAR_COLORS):
+        pdf.setFillColor(colors.HexColor(color))
+        pdf.rect(x, 177, 8, 8, stroke=0, fill=1)
+        label(pdf, x + 12, 176.5, name)
     pdf.save()
+
+
+def draft_rate_plot(rows, output):
+    """Regenerate the original Chinese draft chart."""
+    draft_colors = ("#67748b", "#3479a5", "#197354")
+    svg = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 370" role="img" aria-labelledby="title desc">',
+        '  <title id="title">六个课程 trace 的分支误预测率</title>',
+        '  <desc id="desc">每组从左到右为 Gshare、Tournament 和 Custom。六组中 Custom 的柱均最低，int_1 整体误预测率最高。</desc>',
+        '  <rect width="750" height="370" fill="white"/>',
+        '  <g font-family="system-ui, sans-serif" font-size="14" fill="#182535">',
+        '    <text x="55" y="25" font-weight="600">误预测率（%）</text>',
+    ]
+    for tick in range(0, 15, 2):
+        y = 301 - tick * 17
+        svg.append(f'    <path d="M55 {y}H724" stroke="#dbe3eb"/>')
+        svg.append(f'    <text x="45" y="{y + 5}" text-anchor="end">{tick}</text>')
+    for index, row in enumerate(rows):
+        center = 110 + 112 * index
+        for offset, rate, color in zip((-32, -10, 12), misprediction_rates(row), draft_colors):
+            height = rate * 17
+            svg.append(f'    <rect x="{center + offset}" y="{301 - height:.3f}" '
+                       f'width="20" height="{height:.3f}" fill="{color}"/>')
+        svg.append(f'    <text x="{center}" y="324" text-anchor="middle">{row["trace"]}</text>')
+    for x, name, color in zip((179, 318, 457), SERIES, draft_colors):
+        svg.append(f'    <rect x="{x}" y="343" width="13" height="13" fill="{color}"/>')
+        svg.append(f'    <text x="{x + 20}" y="355">{name}</text>')
+    svg.extend(('  </g>', '</svg>'))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\n".join(svg) + "\n", encoding="utf-8")
 
 
 def history_plot(rows, output):
@@ -111,11 +128,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("measurements", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--draft-svg", type=Path, help="Also export the Chinese draft chart")
     args = parser.parse_args()
     rows = json.loads(args.measurements.read_text())
     args.output.mkdir(parents=True, exist_ok=True)
     rate_plot(rows, args.output / "trace-misprediction.pdf")
     history_plot(rows, args.output / "long-history.pdf")
+    if args.draft_svg is not None:
+        draft_rate_plot(rows, args.draft_svg)
 
 
 if __name__ == "__main__":

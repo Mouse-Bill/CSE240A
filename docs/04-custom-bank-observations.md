@@ -18,6 +18,18 @@ python3 tools/measure_custom_banks.py --compare-baselines
 
 对各条 trace，脚本选择误预测次数较少的评分基线，并将其预测与 Custom 逐条对齐。`baseline_comparison` 中的 `fixed` 与 `regressed` 按 Base、Bank 0 到 Bank 5 统计仅 Custom 正确和仅基线正确的次数，两者之差是按最终来源分组的净纠错数。脚本还选出净纠错最多的 PC，并按更新前的 13、32 和 64 位全局历史分别对该 PC 的结果分组。每个长度输出观测到的历史值个数，以及各组少数方向次数的和。
 
+### 导出全部图表
+
+在仓库根目录运行。绘图脚本使用 Python 的 ReportLab，本次导出使用 4.4.9。下列命令重新运行六条 trace，从同一份 JSON 生成 `report/figures/` 中的两张矢量 PDF，以及中文草稿引用的 SVG。
+
+```bash
+measurements=$(mktemp)
+python3 tools/measure_custom_banks.py --compare-baselines > "$measurements" &&
+  python3 tools/plot_report_figures.py "$measurements" report/figures \
+    --draft-svg docs/03-misprediction-rates.svg
+rm -f "$measurements"
+```
+
 ## 统计口径
 
 在原版 `--custom` 的预测和训练流程旁采集数据。每条 trace 从初始状态运行。临时诊断版本在训练前读取同一状态，记录经过弱项回退规则后实际采纳的预测来源。用 `--verbose` 对比诊断版和原版，六条 trace 的每条预测及最终统计均逐字节一致。诊断计数器位于临时测量程序中。
