@@ -33,8 +33,13 @@
 \pagestyle{plain}
 
 \begin{abstract}
-\emph{Draft outline. Summarize the trace-driven evaluation, identify the three
-predictors, and state the main accuracy and storage results.}
+We compare Gshare, an Alpha~21264-style Tournament predictor, and a custom
+predictor with a base table and six tagged banks on six course traces.
+The custom predictor uses 57,608 bits of logical state and outperforms both
+baselines on every trace. Its aggregate misprediction rate is 2.634\%,
+compared with 6.167\% for Gshare and 5.161\% for Tournament. In a lookup
+comparison with predictor state held fixed, the 64- and 128-bit history
+banks provided their largest accuracy gain on \texttt{mm\_1}.
 \end{abstract}
 
 \section{Introduction}
@@ -315,9 +320,10 @@ Each group shows Gshare, Tournament, and Custom from left to right.}
 
 Table~\ref{tab:rates} and Figure~\ref{fig:rates} show that Custom achieves the
 lowest rate on every trace. Between the two baselines, each has the lower
-rate on three traces. Tournament
-has a 4.115-percentage-point advantage over Gshare on \texttt{mm\_1}, whereas
-Gshare leads by 1.568 points on \texttt{fp\_2}. The baseline designs differ in
+rate on three traces: Tournament leads on \texttt{mm\_1} (by 4.115 percentage
+points), \texttt{mm\_2} (1.655), and \texttt{int\_1} (1.217), whereas Gshare
+leads on \texttt{fp\_2} (by 1.568 points) and \texttt{fp\_1} (0.166), and holds a
+0.006-point edge on \texttt{int\_2}. The baseline designs differ in
 history organization, indexing, and capacity, so the comparison measures the
 combined effect of each scored configuration. Relative to the stronger
 baseline per trace, Custom's largest absolute gain is 5.167 percentage points
@@ -376,8 +382,9 @@ fixed (right).}
 The long-history banks supplied just 2.42\% of predictions on \texttt{fp\_2}
 and 4.29\% on \texttt{mm\_1}. In the fixed-state lookup comparison, including
 these banks prevented 17,872 net errors on \texttt{fp\_2} and 63,950 on
-\texttt{mm\_1}. The largest reductions were concentrated in a few branch
-addresses. On \texttt{fp\_2}, PC \texttt{0x40a78c} alone contributed 22,358
+\texttt{mm\_1}. The per-address comparison highlights individual branches
+that improved relative to the baselines. On \texttt{fp\_2}, PC
+\texttt{0x40a78c} alone contributed 22,358
 net corrections against Gshare, about 63\% of the trace-wide improvement.
 On \texttt{mm\_1}, PC \texttt{0x40d29b} accounted for 17,914 net corrections
 against Tournament.
@@ -427,15 +434,15 @@ branches, it made 449,713 errors for a 2.634\% misprediction rate. This is
 uses 57,608 bits of logical predictor state, leaving 8,184 bits within the
 65,792-bit budget.
 
-The source analysis explains why the gains vary by workload. In the
-fixed-state lookup, access to long-history banks corrected many errors on
+The gains came from different prediction sources across the traces. In the
+fixed-state lookup, access to long-history banks reduced errors on
 \texttt{mm\_1} and \texttt{fp\_2}. Most of the net improvement over the
 stronger baseline on \texttt{int\_1} and \texttt{mm\_2} occurred when the
-base table or a short-history bank supplied the prediction. Together, these
-measurements show how the mix of history lengths helps the tested design
-across traces with different branch behavior. The evaluation measures
-direction accuracy. Predictor latency, energy, and effects on pipeline
-throughput would require a timing model.
+base table or a short-history bank supplied the prediction. The course
+baselines use less predictor state than Custom. Their comparison therefore
+measures accuracy under the assigned configurations. Evaluating predictor
+latency, energy, and pipeline throughput would require hardware cost and
+timing models.
 
 \bibliographystyle{ieeetr}
 \bibliography{ref}
