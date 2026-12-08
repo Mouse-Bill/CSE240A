@@ -1,0 +1,246 @@
+% CSE 240A report based on the course-provided ISCA 2019 template.
+% From the repository root, regenerate figures with:
+% python3 tools/measure_custom_banks.py --compare-baselines > measurements.json
+% python3 tools/plot_report_figures.py measurements.json report/figures
+\documentclass{sig-alternate}
+\usepackage{mathptmx}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hyphens]{url}
+
+% Always include hyperref last.
+\usepackage[bookmarks=true,breaklinks=true,letterpaper=true,colorlinks,linkcolor=black,citecolor=blue,urlcolor=black]{hyperref}
+
+\pdfpagewidth=8.5in
+\pdfpageheight=11in
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \fancyhead[C]{\normalsize CSE 240A Branch Predictor Project}
+  \fancyfoot[C]{\thepage}
+}
+
+\pagenumbering{arabic}
+\title{Evaluating Branch Predictors with Tagged Geometric Histories}
+\author{} % Add the author names when preparing the final report.
+
+\begin{document}
+\maketitle
+\thispagestyle{firstpage}
+\pagestyle{plain}
+
+\begin{abstract}
+\emph{Draft outline. Summarize the trace-driven evaluation, identify the three
+predictors, and state the main accuracy and storage results.}
+\end{abstract}
+
+\section{Introduction}
+\emph{Draft outline. Explain how directional prediction supplies a speculative
+instruction stream and why a wrong prediction forces front-end recovery. Cover
+the benefits, storage and latency trade-offs, and recent research on prediction
+for wide front ends~\cite{cbpng2026}. Close with an overview of the three
+implementations and the six-trace evaluation.}
+
+\section{Implementation}
+
+\subsection{Gshare}
+\emph{Draft outline. Describe the PC/history XOR, the two-bit direction
+counters, initialization, and training order. Discuss the single-table design,
+interference between contexts, and Gshare's introduction by
+McFarling~\cite{mcfarling1993}.}
+
+\subsection{Tournament}
+\emph{Draft outline. Describe the local and global prediction paths, the
+history-indexed chooser, and its update on disagreement. Discuss patterns
+captured by the two paths, the cost of multiple tables, and the relationship to
+the Alpha 21264~\cite{kessler1999}. Note the course requirement for two-bit
+direction and chooser counters.}
+
+\subsection{Custom Predictor}
+\emph{Draft outline. Explain the base table, the six tagged banks, folded
+history, selection and fallback, training, allocation, and aging. Discuss
+partial-tag aliasing, access and replacement costs, and the relationship to
+TAGE~\cite{seznec2006}. Include the bit accounting for both sets of folded
+histories, the raw history, the aging clock, the alternate preference, and
+every table field.}
+
+% Memory ledger for the implementation draft (bits).
+% Base table: 4,096 x 2 = 8,192.
+% Tagged tables: 6 x 512 x (10 tag + 1 valid + 3 direction + 2 usefulness)
+%                = 49,152.
+% Raw history: 128; index folds: 6 x 9 = 54; tag folds: 6 x 10 = 60.
+% Aging clock: 18; alternate preference: 4.
+% Total: 57,608 out of 65,792 bits, leaving 8,184 bits.
+% C storage containers for these objects: 7,213 bytes (57,704 bits).
+
+\section{Observation}
+\label{sec:observation}
+
+\subsection{Method and trace-wide results}
+
+We evaluated Gshare with 13 bits of global history, Tournament with the
+9:10:10 configuration, and Custom on the six course traces~\cite{cse240a}.
+Each run began from a fresh predictor state and counted every conditional
+branch. The simulator predicted before training on the actual outcome. We use
+the number of incorrect predictions divided by the branch count as the
+misprediction rate. The aggregate rate is weighted by branch count.
+
+\begin{table}[t]
+\centering
+\caption{Branch misprediction rates (\%) on the six course traces.}
+\label{tab:rates}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Trace & Branches & Gshare & Tourn. & Custom \\
+\midrule
+\texttt{fp\_1}  & 1,546,797 & 0.825 & 0.991 & \textbf{0.723} \\
+\texttt{fp\_2}  & 2,422,049 & 1.678 & 3.246 & \textbf{0.219} \\
+\texttt{int\_1} & 3,771,697 & 13.839 & 12.622 & \textbf{7.455} \\
+\texttt{int\_2} & 3,755,315 & 0.420 & 0.426 & \textbf{0.239} \\
+\texttt{mm\_1}  & 3,014,850 & 6.696 & 2.581 & \textbf{0.067} \\
+\texttt{mm\_2}  & 2,563,897 & 10.138 & 8.483 & \textbf{5.501} \\
+\midrule
+\textbf{Overall} & 17,074,605 & 6.167 & 5.161 & \textbf{2.634} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/trace-misprediction.pdf}
+\caption{Misprediction rates by trace. The logarithmic axis shows
+differences on traces with sub-percent rates.}
+\label{fig:rates}
+\end{figure}
+
+Table~\ref{tab:rates} and Figure~\ref{fig:rates} show that Custom achieves the
+lowest rate on every trace. Between the two baselines, each has the lower
+rate on three traces. Tournament
+has a 4.115-percentage-point advantage over Gshare on \texttt{mm\_1}, whereas
+Gshare leads by 1.568 points on \texttt{fp\_2}. The baseline designs differ in
+history organization, indexing, and capacity, so the comparison measures the
+combined effect of each scored configuration. Relative to the stronger
+baseline per trace, Custom's largest absolute gain is 5.167 percentage points
+on \texttt{int\_1}. Its smallest gain is 0.102 points on \texttt{fp\_1}, where
+Gshare already mispredicts fewer than one in a hundred branches.
+
+\subsection{Where Custom reduces errors}
+
+We aligned Custom's predictions with those of the better baseline on each
+trace. Table~\ref{tab:sources} groups the paired results by the source that
+supplied Custom's final prediction after fallback. The net count is the
+number of branches only Custom predicted correctly minus the number only
+the baseline predicted correctly. This grouping shows where the gains occur
+during a full run.
+
+\begin{table}[t]
+\centering
+\caption{Net corrections versus the stronger baseline, grouped by the
+source of Custom's final prediction.}
+\label{tab:sources}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Trace & Base & 4--32 bits & 64/128 bits & Total \\
+\midrule
+\texttt{fp\_1}  & 317 & 57 & 1,210 & 1,584 \\
+\texttt{fp\_2}  & 120 & 17,344 & 17,870 & 35,334 \\
+\texttt{int\_1} & 70,161 & 111,360 & 13,355 & 194,876 \\
+\texttt{int\_2} & 1,951 & 2,363 & 2,488 & 6,802 \\
+\texttt{mm\_1}  & 20,850 & 34,052 & 20,889 & 75,791 \\
+\texttt{mm\_2}  & 49,851 & 24,881 & 1,726 & 76,458 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+To assess longer histories within Custom, we performed a second lookup before
+each training update using the same trained state and excluding the 64- and
+128-bit banks from that lookup. Both lookups used the same fallback rule and
+alternate preference. All training followed the full predictor. The diagnostic
+and original binaries produced identical predictions on every branch. The
+right panel of Figure~\ref{fig:history} reports the drop in misprediction rate
+when the two long-history banks participate in the lookup. This comparison
+measures their immediate effect in the full run's state. Training a shorter
+predictor separately could yield different results.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/long-history.pdf}
+\caption{Share of final predictions from the 64- and 128-bit banks (left)
+and their net reduction in the misprediction rate with training state held
+fixed (right).}
+\label{fig:history}
+\end{figure}
+
+\paragraph{\texttt{fp\_2} and \texttt{mm\_1}.}
+The long-history banks supplied just 2.42\% of predictions on \texttt{fp\_2}
+and 4.29\% on \texttt{mm\_1}. In the fixed-state lookup comparison, including
+these banks prevented 17,872 net errors on \texttt{fp\_2} and 63,950 on
+\texttt{mm\_1}. The largest reductions were concentrated in a few branch
+addresses. On \texttt{fp\_2}, PC \texttt{0x40a78c} alone contributed 22,358
+net corrections against Gshare, about 63\% of the trace-wide improvement.
+On \texttt{mm\_1}, PC \texttt{0x40d29b} accounted for 17,914 net corrections
+against Tournament.
+
+\begin{table}[t]
+\centering
+\caption{Minority outcomes after grouping each hot branch's executions by
+its preceding global history.}
+\label{tab:history}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Trace & PC & 13 bits & 32 bits & 64 bits \\
+\midrule
+\texttt{fp\_2} & \texttt{0x40a78c} & 17,894 & 13,419 & 0 \\
+\texttt{mm\_1} & \texttt{0x40d29b} & 17,724 & 7,595 & 0 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+For each of these two PCs, we grouped executions by the preceding 13-, 32-,
+and 64-bit global histories. We then summed the less frequent outcome count
+across the groups. Table~\ref{tab:history} shows that each observed 64-bit
+history at those PCs had a consistent direction, whereas the shorter
+histories included mixed outcomes. This is an offline description of the
+observed trace and does not estimate online predictor accuracy.
+
+\paragraph{\texttt{int\_1} and \texttt{mm\_2}.}
+On \texttt{int\_1}, 181,521 net corrections, or 93\% of the total versus
+Tournament, occurred when the base table or a 4--32-bit bank supplied the
+final prediction. On \texttt{mm\_2}, the base table alone accounted for
+49,851 net corrections, or 65\% of the improvement versus Tournament. These
+results are consistent with per-PC direction bias and short contexts
+contributing to the gains. The grouped counts describe when those
+components supplied the correct direction relative to the baseline.
+Individual effects of tagging, capacity, and training policy remain
+unresolved by these measurements.
+
+\section{Results and Conclusion}
+\label{sec:conclusion}
+
+We implemented and evaluated Gshare, Tournament, and a custom predictor
+with a PC-indexed base table and six banks of tagged geometric histories.
+Custom beat both scoring baselines on all six traces. Across 17,074,605
+branches, it made 449,713 errors for a 2.634\% misprediction rate. This is
+57.29\% fewer errors than Gshare and 48.97\% fewer than Tournament. Custom
+uses 57,608 bits of logical predictor state, leaving 8,184 bits within the
+65,792-bit budget.
+
+The source analysis explains why the gains vary by workload. In the
+fixed-state lookup, access to long-history banks corrected many errors on
+\texttt{mm\_1} and \texttt{fp\_2}. Most of the net improvement over the
+stronger baseline on \texttt{int\_1} and \texttt{mm\_2} occurred when the
+base table or a short-history bank supplied the prediction. Together, these
+measurements show how the mix of history lengths helps the tested design
+across traces with different branch behavior. The evaluation measures
+direction accuracy. Predictor latency, energy, and effects on pipeline
+throughput would require a timing model.
+
+\bibliographystyle{ieeetr}
+\bibliography{ref}
+\end{document}
