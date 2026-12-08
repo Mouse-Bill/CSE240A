@@ -1019,16 +1019,19 @@
         {4\p@}{\normalsize\@ucheadtrue}%
 }
 \def\section{%
-    \@startsection{section}{1}{\z@}{-10\p@ \@plus -4\p@ \@minus -2\p@}% GM
+    \@startsection{section}{1}{\z@}
+    {-10\p@ \@plus -4\p@ \@minus -2\p@}
     {4\p@}{\baselineskip 14pt\secfnt\@ucheadtrue}%
 }
 
 \def\subsection{%
-    \@startsection{subsection}{2}{\z@}{-8\p@ \@plus -2\p@ \@minus -\p@}
+    \@startsection{subsection}{2}{\z@}
+    {-8\p@ \@plus -2\p@ \@minus -\p@}
     {4\p@}{\secfnt}%
 }
 \def\subsubsection{%
-    \@startsection{subsubsection}{3}{\z@}{-8\p@ \@plus -2\p@ \@minus -\p@}%
+    \@startsection{subsubsection}{3}{\z@}
+    {-8\p@ \@plus -2\p@ \@minus -\p@}
     {4\p@}{\subsecfnt}%
 }
 %\def\paragraph{%
@@ -1100,7 +1103,7 @@
             \endgroup
         \endgroup
         \csname #1mark\endcsname{#7}%
-        \vskip -12pt  %gkmt, 11 aug 99 and GM July 2000 (was -14) - numbered section head spacing
+        %\vskip -12pt  %gkmt, 11 aug 99 and GM July 2000 (was -14) - numbered section head spacing
 \addcontentsline{toc}{#1}{%
             \ifnum #2>\c@secnumdepth \else
                 \protect\numberline{\csname the#1\endcsname}%
@@ -1126,7 +1129,7 @@
             }%
         }%
     \fi
-    \@xsect{#5}\hskip 1pt
+    \@xsect{#5}%\hskip 1pt
     \par
 }
 \def\@xsect#1{%
