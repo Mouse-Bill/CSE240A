@@ -25,7 +25,7 @@
 
 \pagenumbering{arabic}
 \title{Evaluating Branch Predictors with Tagged Geometric Histories}
-\author{} % Add the author names when preparing the final report.
+\author{Haonian Luo, Minghao Pan}
 
 \begin{document}
 \maketitle
@@ -38,43 +38,239 @@ predictors, and state the main accuracy and storage results.}
 \end{abstract}
 
 \section{Introduction}
-\emph{Draft outline. Explain how directional prediction supplies a speculative
-instruction stream and why a wrong prediction forces front-end recovery. Cover
-the benefits, storage and latency trade-offs, and recent research on prediction
-for wide front ends~\cite{cbpng2026}. Close with an overview of the three
-implementations and the six-trace evaluation.}
+\label{sec:intro}
+
+When a pipelined processor fetches a conditional branch, its outcome may
+still be several cycles away. A direction predictor lets the front end
+choose between the fall-through path and the branch target. If the target
+is available, fetch can continue before the branch resolves. When the
+prediction is wrong, the processor discards instructions fetched along the
+wrong path and redirects fetch. The penalty depends on when the branch
+resolves and how quickly correct-path fetching resumes.
+
+\emph{How it works.} Static schemes fix a prediction per branch, for example
+``always taken'' or ``backward taken, forward not taken.'' Dynamic predictors
+instead learn from history. The classic building block is a table of two-bit
+saturating counters indexed by bits of the branch address
+(PC)~\cite{smith1981}. Each counter moves one step toward \emph{taken} or
+\emph{not taken} after each outcome, so a single atypical outcome does not
+flip a strongly biased prediction. Later designs add \emph{history}: the
+recent outcomes of the same branch (local history) or of all recent branches
+(global history). With history, a predictor can learn patterns such as loop
+exits and correlations between neighboring branches~\cite{yeh1991}.
+
+\emph{Advantages and disadvantages.} Accurate prediction lets the front end
+keep a deep, wide back end supplied with useful instructions. This matters
+more as pipelines grow deeper and wider, because each misprediction discards
+more work. The costs are hardware storage, the energy spent on every lookup
+and update, and lookup latency. A slow lookup can delay fetch even when the
+predicted direction is correct.
+Predictors also make mistakes that are hard to eliminate, such as branches that
+depend on data and do not follow a pattern. Finally, shared predictor state is
+a security concern, since speculative-execution attacks such as Spectre
+deliberately mistrain it~\cite{kocher2019}.
+
+\emph{Current trends.} Perceptron predictors learn a weight for each outcome
+position in a long global history~\cite{jimenez2001}. TAGE uses several
+tagged tables, each indexed with a different history length~\cite{seznec2006}.
+Recent work studies how to pipeline these lookups and predict multiple
+branches per cycle for wide fetch units~\cite{cbpng2026}.
+
+\emph{This project.} We used the course's trace-driven C simulator~\cite{cse240a}
+to compare Gshare, an Alpha~21264-style Tournament predictor, and a Custom
+predictor modeled on TAGE. Custom uses a base table and
+six tagged tables with geometrically increasing history lengths. We evaluated
+all three on the six course-provided traces. Under the 65,792-bit budget, Custom has the lowest
+misprediction rate on every trace and beats both scoring baselines
+(Gshare with 13 history bits and Tournament with the \texttt{9:10:10}
+configuration).
 
 \section{Implementation}
+\label{sec:impl}
+
+All three predictors make a prediction before training on the actual
+outcome. Raw history registers start at zero and shift the latest outcome
+into the least significant bit. All two-bit direction counters start weakly
+not taken (WN). The Tournament chooser initially favors the global
+predictor. Custom's tagged entries start invalid with zero usefulness.
 
 \subsection{Gshare}
-\emph{Draft outline. Describe the PC/history XOR, the two-bit direction
-counters, initialization, and training order. Discuss the single-table design,
-interference between contexts, and Gshare's introduction by
-McFarling~\cite{mcfarling1993}.}
+
+\emph{Working.} Gshare keeps an $n$-bit global history register (GHR) and a
+pattern history table (PHT) of $2^n$ two-bit counters. It forms the index by
+XORing the GHR with the low $n$ bits of the PC. The upper bit of the selected
+counter gives the prediction (WT and ST predict taken). Training moves that
+counter one step toward the outcome, saturating at SN and ST, and then shifts
+the outcome into the GHR. For the scored configuration, $n=13$, so the
+predictor holds $2^{13}\times 2 = 16{,}384$ counter bits plus a 13-bit GHR,
+for 16,397 bits in total.
+
+\emph{Advantages.} A single table and one XOR make the lookup very fast and
+cheap. Global history lets the predictor learn correlations between branches,
+and mixing in PC bits spreads different branches that share a history over
+different counters. The XOR uses all $n$ low-order PC bits as well as all $n$ history bits.
+
+\emph{Disadvantages.} Because the table is untagged, unrelated (PC, history)
+pairs that hash to the same index share one counter. This \emph{aliasing}
+interference is destructive when the pairs want opposite directions. The
+history length is tied to the table size, so a longer history needs an
+exponentially larger table, and it also spreads one branch over many entries
+that each need time to warm up. Intervening branches can push a branch's earlier outcomes out of
+the global history window, making some local patterns difficult to learn.
+
+\emph{Evolution.} Smith's two-bit counter tables indexed only by the
+PC~\cite{smith1981} were followed by two-level adaptive predictors that index
+counters with branch history~\cite{yeh1991}. McFarling proposed Gshare in 1993
+as a way to combine global history and address information in one
+table~\cite{mcfarling1993}. Later designs mainly attacked Gshare's aliasing
+problem, for example the bi-mode predictor, which splits counters by branch
+bias~\cite{lee1997}.
 
 \subsection{Tournament}
-\emph{Draft outline. Describe the local and global prediction paths, the
-history-indexed chooser, and its update on disagreement. Discuss patterns
-captured by the two paths, the cost of multiple tables, and the relationship to
-the Alpha 21264~\cite{kessler1999}. Note the course requirement for two-bit
-direction and chooser counters.}
+
+\emph{Working.} The Tournament predictor runs a local and a global predictor
+side by side and uses a chooser to pick one. The \emph{local} side has a
+local history table (LHT) of $2^p$ entries, each selected by the low $p$ PC bits
+and holding the last $l$ outcomes at that index. Branches with the same
+index share a history. That history then
+indexes a local PHT of $2^l$ two-bit counters. The \emph{global} side indexes
+a PHT of $2^g$ two-bit counters directly with the $g$-bit GHR. A chooser
+table of $2^g$ two-bit counters, also indexed by the GHR, picks the local
+prediction in states WT and ST and the global prediction in states WN and SN.
+Its initial state is WN, so it starts by weakly selecting the global
+predictor. During training, the chooser is updated only when the two sides
+disagree, moving toward the side that was correct. Both direction counters
+are then trained, the outcome is appended to the branch's local history, and
+the GHR is shifted.
+
+Our Tournament predictor uses two-bit counters throughout. The original Alpha~21264 used three-bit counters in its local PHT and
+indexed its global and choice tables with 12 bits of path
+history~\cite{kessler1999}. The scored configuration
+\texttt{9:10:10} stores a 512-entry global PHT (1,024 bits), a 512-entry
+chooser (1,024 bits), a 1,024-entry LHT of 10-bit histories (10,240 bits), a
+1,024-entry local PHT (2,048 bits), and a 9-bit GHR, for 14,345 bits.
+
+\emph{Advantages.} Branches differ in what predicts them well. Loop branches
+and other self-repeating branches are captured by their own local history,
+while branches that depend on earlier branches need global history. The
+chooser learns, per global context, which component to trust. A combined
+predictor can therefore beat either component alone at a similar
+budget~\cite{mcfarling1993}.
+
+\emph{Disadvantages.} Two components plus a chooser mean more tables, more
+reads per prediction, and more energy. The local side needs two dependent
+lookups (LHT, then PHT), which lengthens the critical path. Both PHTs remain
+untagged and suffer aliasing. The chooser is indexed only by global history,
+so it cannot tell apart two branches that see the same history but prefer
+different components. Each component sees only one kind of history and a
+fixed history length.
+
+\emph{Evolution.} McFarling introduced combining predictors with a chooser in
+1993~\cite{mcfarling1993}. The Alpha~21264 brought the tournament design to a
+commercial processor in the late 1990s~\cite{kessler1999}. Later predictors
+replaced the fixed local/global pair with tables that use several history
+lengths, as in TAGE~\cite{seznec2006}.
 
 \subsection{Custom Predictor}
-\emph{Draft outline. Explain the base table, the six tagged banks, folded
-history, selection and fallback, training, allocation, and aging. Discuss
-partial-tag aliasing, access and replacement costs, and the relationship to
-TAGE~\cite{seznec2006}. Include the bit accounting for both sets of folded
-histories, the raw history, the aging clock, the alternate preference, and
-every table field.}
 
-% Memory ledger for the implementation draft (bits).
-% Base table: 4,096 x 2 = 8,192.
-% Tagged tables: 6 x 512 x (10 tag + 1 valid + 3 direction + 2 usefulness)
-%                = 49,152.
-% Raw history: 128; index folds: 6 x 9 = 54; tag folds: 6 x 10 = 60.
-% Aging clock: 18; alternate preference: 4.
-% Total: 57,608 out of 65,792 bits, leaving 8,184 bits.
-% C storage containers for these objects: 7,213 bytes (57,704 bits).
+\emph{Working.} Our Custom predictor follows the published TAGE
+idea~\cite{seznec2006}: partial tags identify candidate matches, and the longest match supplies the primary prediction.
+Our implementation, parameter choices, and code are our own. It has
+one untagged base table and six tagged tables ($T_1$--$T_6$) that use 4, 8,
+16, 32, 64, and 128 bits of global history.
+
+\emph{Base table.} A hashed address $a = \mathrm{PC} \oplus
+(\mathrm{PC} \gg 13)$ indexes 4,096 two-bit counters with its low 12 bits.
+This table gives a per-branch bias prediction whenever no tagged table
+matches.
+
+\emph{Tagged tables.} Each $T_i$ has 512 entries of 16 bits: a 10-bit partial
+tag, a valid bit, a three-bit direction counter, and a two-bit usefulness
+counter. The index of $T_i$ XORs $a$, a shifted copy of $a$, and the history
+of length $L_i$ folded to 9 bits. The tag XORs $a$, $a \gg 7$, and the
+history folded to 10 bits. The two hashes use the same history window but different fold
+widths and address terms, so contexts that share an index can have different
+tags. Recomputing a 128-bit fold every cycle would be costly, so
+each folded register is updated incrementally. On each branch it rotates by
+one bit, takes in the new outcome, and XORs out the outcome that is leaving
+its window. This requires keeping the last 128 raw outcomes.
+
+\emph{Prediction.} The tables can be read in parallel in hardware. The matching table with
+the longest history is the \emph{provider}, and its counter gives the primary
+prediction. The next longest match, or the base table if there is none,
+gives the \emph{alternate} prediction. A newly allocated entry is unreliable,
+so when the provider has zero usefulness and a weak counter (the two middle
+states), the predictor uses the alternate prediction if a global four-bit
+\emph{alternate preference} counter is at least half its range.
+
+\emph{Training.} If no tagged table matches, only the base counter is
+trained. Otherwise the provider's three-bit counter is trained. When the
+primary and alternate predictions differ, the provider's usefulness rises if
+it was right and falls if it was wrong. In that case, if the provider had zero usefulness and a weak
+direction counter before training, the alternate preference moves toward the prediction that was right.
+
+\emph{Allocation and aging.} After a misprediction, the predictor tries to
+allocate one entry in a longer-history bank. With no tagged match, all
+six banks are candidates. The scan starts at the shortest candidate bank,
+except when at least two banks are candidates and the low two bits of the
+18-bit branch clock are zero. In that case it starts at the second bank.
+At each bank visited, a nonzero usefulness counter is decremented and the
+scan continues. At the first zero-usefulness entry, the predictor installs
+the current tag, sets the valid bit, initializes the direction counter weakly
+toward the actual outcome, and stops. The clock advances on every branch.
+When it wraps after $2^{18}$ branches, every nonzero usefulness counter is
+decremented.
+
+\emph{Advantages.} Geometric history lengths let one predictor cover both
+short patterns and correlations that reach back 128 branches. A misprediction can allocate a longer-history entry even when the
+shorter histories fail to distinguish the outcomes. Tags help keep unrelated
+contexts from sharing a prediction, and the alternate supplies a fallback
+when the provider is weak and has zero usefulness.
+
+\emph{Disadvantages.} Every prediction reads seven tables and compares six
+tags, which costs energy, and selecting the longest match adds latency. The
+update logic (usefulness, allocation, and aging) is far more complex than
+counter training. Ten-bit partial tags can still produce false matches.
+Very long histories also split a branch whose direction is fixed into many
+contexts that each need training. Our periodic aging sweeps every entry at
+once, which real hardware would need to spread over time.
+
+\emph{Evolution.} TAGE grew out of Michaud's PPM-like tag-based
+predictor~\cite{michaud2005}, which borrowed the prediction by partial
+matching idea from data compression. TAGE combined partial tags from the PPM-like design with
+the geometric history lengths used in O-GEHL~\cite{seznec2005ogehl,seznec2006}. Both the
+PPM-like predictor and TAGE use usefulness information when replacing
+entries. A later variant, TAGE-SC-L, added a loop predictor and a
+statistical corrector and won the 64-KB track at CBP-5 in
+2016~\cite{seznec2016}.
+
+\emph{Storage.} Table~\ref{tab:storage} counts the logical predictor state retained between branches. The total is 57,608 bits, which is 8,184
+bits below the $64\text{K}+256 = 65{,}792$-bit limit. The history lengths and
+table sizes are hardware design constants. In the C code, base
+counters are packed four per byte and each tagged entry fills exactly one
+16-bit word.
+
+\begin{table}[t]
+\centering
+\caption{Logical storage of the Custom predictor.}
+\label{tab:storage}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lr@{}}
+\toprule
+Structure & Bits \\
+\midrule
+Base table: $4{,}096 \times 2$ & 8,192 \\
+Tagged tables: $6 \times 512 \times (10 + 1 + 3 + 2)$ & 49,152 \\
+Raw global history & 128 \\
+Folded index histories: $6 \times 9$ & 54 \\
+Folded tag histories: $6 \times 10$ & 60 \\
+Aging clock & 18 \\
+Alternate preference counter & 4 \\
+\midrule
+\textbf{Total} (limit 65,792) & \textbf{57,608} \\
+\bottomrule
+\end{tabular*}
+\end{table}
 
 \section{Observation}
 \label{sec:observation}
