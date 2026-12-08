@@ -285,9 +285,9 @@ Alternate preference counter & 4 \\
 We evaluated Gshare with 13 bits of global history, Tournament with the
 9:10:10 configuration, and Custom on the six course traces~\cite{cse240a}.
 Each run began from a fresh predictor state and counted every conditional
-branch. The simulator predicted before training on the actual outcome. We use
-the number of incorrect predictions divided by the branch count as the
-misprediction rate. The aggregate rate is weighted by branch count.
+branch. The simulator predicted before training on the actual outcome.
+We report misprediction rates as percentages of branches. Accuracy is
+100\% minus the misprediction rate. The aggregate rate is weighted by branch count.
 
 \begin{table}[t]
 \centering
@@ -323,12 +323,22 @@ lowest rate on every trace. Between the two baselines, each has the lower
 rate on three traces: Tournament leads on \texttt{mm\_1} (by 4.115 percentage
 points), \texttt{mm\_2} (1.655), and \texttt{int\_1} (1.217), whereas Gshare
 leads on \texttt{fp\_2} (by 1.568 points) and \texttt{fp\_1} (0.166), and holds a
-0.006-point edge on \texttt{int\_2}. The baseline designs differ in
-history organization, indexing, and capacity, so the comparison measures the
-combined effect of each scored configuration. Relative to the stronger
-baseline per trace, Custom's largest absolute gain is 5.167 percentage points
-on \texttt{int\_1}. Its smallest gain is 0.102 points on \texttt{fp\_1}, where
-Gshare already mispredicts fewer than one in a hundred branches.
+0.005-point edge on \texttt{int\_2}. These differences are calculated from
+the unrounded rates.
+
+Tournament's local component can retain a branch's earlier outcomes even
+when other branches intervene. This is a plausible contributor to its lead
+on \texttt{mm\_1}. On \texttt{fp\_2}, Gshare's PC/history XOR and longer
+global history can distinguish contexts that share an entry in Tournament's
+global table. The predictors also differ in capacity and selection, so
+these results cannot isolate the contribution of either mechanism.
+
+Relative to the stronger baseline on each trace, Custom's largest absolute
+gain was 5.167 percentage points on \texttt{int\_1}. Its largest relative
+reduction was 97.4\% on \texttt{mm\_1}, where the error count fell from
+77,802 to 2,011. The smallest absolute gain was 0.102 points on
+\texttt{fp\_1}, where Gshare already mispredicted fewer than one in a
+hundred branches.
 
 \subsection{Where Custom reduces errors}
 
@@ -378,12 +388,20 @@ fixed (right).}
 \label{fig:history}
 \end{figure}
 
+The two panels of Figure~\ref{fig:history} measure different aspects of
+the long-history banks. On \texttt{int\_2}, they supplied 85.86\% of final
+predictions, the highest share, and lowered the error rate by 0.124
+percentage points in the fixed-state comparison. On \texttt{mm\_1}, they
+supplied 4.29\% of final predictions and lowered the error rate by 2.121
+points, the largest reduction. The restricted and full lookups agreed on
+99.81\% of branches on \texttt{int\_2}.
+
 \paragraph{\texttt{fp\_2} and \texttt{mm\_1}.}
-The long-history banks supplied just 2.42\% of predictions on \texttt{fp\_2}
-and 4.29\% on \texttt{mm\_1}. In the fixed-state lookup comparison, including
-these banks prevented 17,872 net errors on \texttt{fp\_2} and 63,950 on
-\texttt{mm\_1}. The per-address comparison highlights individual branches
-that improved relative to the baselines. On \texttt{fp\_2}, PC
+The long-history banks supplied 2.42\% of predictions on \texttt{fp\_2}.
+Including these banks in the fixed-state lookup prevented 17,872 net errors
+on \texttt{fp\_2} and 63,950 on \texttt{mm\_1}. The per-address comparison
+highlights individual branches that improved relative to the baselines.
+On \texttt{fp\_2}, PC
 \texttt{0x40a78c} alone contributed 22,358
 net corrections against Gshare, about 63\% of the trace-wide improvement.
 On \texttt{mm\_1}, PC \texttt{0x40d29b} accounted for 17,914 net corrections
@@ -426,23 +444,29 @@ unresolved by these measurements.
 \section{Results and Conclusion}
 \label{sec:conclusion}
 
-We implemented and evaluated Gshare, Tournament, and a custom predictor
-with a PC-indexed base table and six banks of tagged geometric histories.
-Custom beat both scoring baselines on all six traces. Across 17,074,605
+We implemented Gshare, Tournament, and a custom predictor with a PC-indexed
+base table and six banks of tagged geometric histories. We checked the two
+baselines against an independent reference model on a synthetic trace,
+verified Custom's incremental history folding against direct computation,
+and evaluated the three implementations on all six course traces.
+Custom beat both scoring baselines on every trace. Across 17,074,605
 branches, it made 449,713 errors for a 2.634\% misprediction rate. This is
 57.29\% fewer errors than Gshare and 48.97\% fewer than Tournament. Custom
 uses 57,608 bits of logical predictor state, leaving 8,184 bits within the
-65,792-bit budget.
+65,792-bit budget. That is approximately 3.5 times the logical state of the
+scored Gshare configuration and 4.0 times that of the scored Tournament
+configuration.
 
 The gains came from different prediction sources across the traces. In the
 fixed-state lookup, access to long-history banks reduced errors on
 \texttt{mm\_1} and \texttt{fp\_2}. Most of the net improvement over the
 stronger baseline on \texttt{int\_1} and \texttt{mm\_2} occurred when the
-base table or a short-history bank supplied the prediction. The course
-baselines use less predictor state than Custom. Their comparison therefore
-measures accuracy under the assigned configurations. Evaluating predictor
-latency, energy, and pipeline throughput would require hardware cost and
-timing models.
+base table or a short-history bank supplied the prediction. Those two traces
+still accounted for 422,240 of Custom's remaining errors, or 93.9\%.
+The accuracy advantage applies to the assigned configurations. Comparing
+architecture at equal storage would require a separate experiment.
+Evaluating predictor latency, energy, and pipeline throughput would require
+hardware cost and timing models.
 
 \bibliographystyle{ieeetr}
 \bibliography{ref}
