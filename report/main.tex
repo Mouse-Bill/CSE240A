@@ -473,7 +473,6 @@ hardware cost and timing models.
 \bibliographystyle{ieeetr}
 \bibliography{ref}
 
-\clearpage
 \appendix
 \section{Experimental Details and AI Assistance}
 \label{sec:experiment-appendix}
@@ -557,7 +556,6 @@ predictions and summary statistics on all six traces. On a separate
 matched an independent reference model prediction by prediction. Custom's
 incremental history folding matched direct recomputation across 8,192 updates.
 
-\paragraph{Hotspot error counts.}
 Table~\ref{tab:appendix-hotspots} reports errors at the address with the
 largest reduction on each of the two traces. Net corrections equal the
 stronger baseline's errors at that address minus Custom's.
@@ -590,12 +588,17 @@ the Introduction and Implementation. The simulator scored predictions
 against the outcomes supplied in the traces. We computed the reported
 rates and plots from the resulting integer counts.
 
-During development, we questioned an initial history-length comparison
-that set several banks to the same history length. That change also
-altered the folded histories and the relationships among tag matches.
-The final diagnostic compares two lookups on the state of a
-single full-model run. Its results describe the immediate effect of
-accessing the long-history banks in that state. An independently trained
-short-history predictor could learn different table contents and preferences.
-
+During development, we identified a variable-control issue in the AI's 
+initial approach to evaluating history length, which attempted to simulate 
+shorter histories by assigning several banks the same history length. 
+Rather than isolating history length alone, that modification introduced 
+confounding effects: it altered the underlying folded histories and forced 
+multiple banks to share identical history spans, distorting how tag matches 
+interacted and competed across tables. To establish a cleaner comparison, we 
+revised the diagnostic to evaluate two lookup paths against the exact same 
+internal state within a single full-model run—one querying all banks and the 
+other excluding the long-history banks. This design isolates the immediate, in-state 
+effect of accessing the long-history banks, though with an important caveat: an 
+independently trained short-history predictor would evolve differently, learning 
+distinct table contents and preferences over time.
 \end{document}
