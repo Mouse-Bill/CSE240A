@@ -8,6 +8,8 @@
 \usepackage{microtype}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
 \usepackage[hyphens]{url}
 
 % Always include hyperref last.
@@ -33,9 +35,9 @@
 \pagestyle{plain}
 
 \begin{abstract}
-We compare Gshare, an Alpha~21264-style Tournament predictor, and a custom
+We compare Gshare, an Alpha~21264-style Tournament predictor, and a Custom
 predictor with a base table and six tagged banks on six course traces.
-The custom predictor uses 57,608 bits of logical state and outperforms both
+Custom uses 57,608 bits of logical state and outperforms both
 baselines on every trace. Its aggregate misprediction rate is 2.634\%,
 compared with 6.167\% for Gshare and 5.161\% for Tournament. In a lookup
 comparison with predictor state held fixed, the 64- and 128-bit history
@@ -53,16 +55,38 @@ prediction is wrong, the processor discards instructions fetched along the
 wrong path and redirects fetch. The penalty depends on when the branch
 resolves and how quickly correct-path fetching resumes.
 
+A complete front end predicts more than directions. A branch target buffer
+supplies target addresses, and a return address stack handles function
+returns. This project studies only the direction of conditional branches,
+which is what the course simulator scores.
+
+\emph{Why accuracy matters.} A small misprediction rate can still be
+costly. As an illustration, suppose one instruction in five is a conditional
+branch and 5\% of branches are mispredicted. The processor then mispredicts
+about once every 100 instructions. If each misprediction costs 15 cycles,
+it adds 0.15 cycles per instruction. For a four-wide core with an ideal CPI
+of 0.25, that is a 60\% increase in execution time, and halving the
+misprediction rate removes half of that loss. Differences of this size
+appear in our results: across all traces, Gshare mispredicts 61.7 of every
+1,000 branches, while Custom mispredicts 26.3.
+
 \emph{How it works.} Static schemes fix a prediction per branch, for example
 ``always taken'' or ``backward taken, forward not taken.'' Dynamic predictors
 instead learn from history. The classic building block is a table of two-bit
 saturating counters indexed by bits of the branch address
 (PC)~\cite{smith1981}. Each counter moves one step toward \emph{taken} or
 \emph{not taken} after each outcome, so a single atypical outcome does not
-flip a strongly biased prediction. Later designs add \emph{history}: the
+flip a strongly biased prediction. For a loop branch that is taken nine
+times and then falls through, a two-bit counter mispredicts only the exit,
+once per execution of the loop. A one-bit scheme would also mispredict the
+first iteration of the next execution, because the exit flipped its state.
+Later designs add \emph{history}: the
 recent outcomes of the same branch (local history) or of all recent branches
 (global history). With history, a predictor can learn patterns such as loop
-exits and correlations between neighboring branches~\cite{yeh1991}.
+exits and correlations between neighboring branches~\cite{yeh1991}. For
+example, if one branch tests \mbox{\texttt{x > 0}} and a later branch tests
+\mbox{\texttt{x > 5}}, the first outcome partly determines the second, and only a
+predictor that sees global history can use that link.
 
 \emph{Advantages and disadvantages.} Accurate prediction lets the front end
 keep a deep, wide back end supplied with useful instructions. This matters
@@ -98,6 +122,25 @@ outcome. Raw history registers start at zero and shift the latest outcome
 into the least significant bit. All two-bit direction counters start weakly
 not taken (WN). The Tournament chooser initially favors the global
 predictor. Custom's tagged entries start invalid with zero usefulness.
+Table~\ref{tab:predictors} summarizes the three scored configurations.
+
+\begin{table}[t]
+\centering
+\caption{Scored configurations of the three predictors.}
+\label{tab:predictors}
+\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}l>{\raggedright\arraybackslash}p{0.98in}>{\raggedright\arraybackslash}p{0.92in}r@{}}
+\toprule
+Predictor & History & Main tables & Bits \\
+\midrule
+Gshare & 13-bit global & 8K $\times$ 2-bit PHT & 16,397 \\
+Tournament & 9-bit global, 10-bit local per entry &
+  global PHT, chooser, LHT, local PHT & 14,345 \\
+Custom & global, 4 to 128 bits &
+  base table, six tagged tables & 57,608 \\
+\bottomrule
+\end{tabular*}
+\end{table}
 
 \subsection{Gshare}
 
@@ -108,7 +151,17 @@ counter gives the prediction (WT and ST predict taken). Training moves that
 counter one step toward the outcome, saturating at SN and ST, and then shifts
 the outcome into the GHR. For the scored configuration, $n=13$, so the
 predictor holds $2^{13}\times 2 = 16{,}384$ counter bits plus a 13-bit GHR,
-for 16,397 bits in total.
+for 16,397 bits in total. This is the largest Gshare whose table fits in
+16~Kbits.
+
+As a small example with $n=4$, a branch whose low PC bits are
+\texttt{1011} uses entry $\texttt{1011}\oplus\texttt{0110}=\texttt{1101}$
+after history \texttt{0110}, and entry \texttt{0010} after history
+\texttt{1001}. One static branch can therefore own a separate counter for
+each history it sees. A second branch with low PC bits \texttt{0000} that
+arrives after history \texttt{1101} also maps to entry \texttt{1101}, so
+the two contexts share one counter. This sharing is the aliasing discussed
+below.
 
 \emph{Advantages.} A single table and one XOR make the lookup very fast and
 cheap. Global history lets the predictor learn correlations between branches,
@@ -146,7 +199,18 @@ Its initial state is WN, so it starts by weakly selecting the global
 predictor. During training, the chooser is updated only when the two sides
 disagree, moving toward the side that was correct. Both direction counters
 are then trained, the outcome is appended to the branch's local history, and
-the GHR is shifted.
+the GHR is shifted. Training the chooser only on disagreement is natural:
+when both sides predict the same direction, the choice does not affect the
+prediction, so there is nothing to learn.
+
+To see why the local side helps, consider a loop that always runs four
+iterations, so its branch repeats the pattern T, T, T, N. After warm-up, the
+10-bit local history of that branch always ends in one of four patterns,
+and each pattern selects its own local counter. The exit is then predicted
+correctly every time. The global history sees the same outcomes interleaved
+with those of every other branch in the loop body. If the body contains
+several branches, nine bits of global history may not reach back to the
+previous loop exit, and the global side cannot isolate the pattern.
 
 Our Tournament predictor uses two-bit counters throughout. The original Alpha~21264 used three-bit counters in its local PHT and
 indexed its global and choice tables with 12 bits of path
@@ -182,7 +246,34 @@ lengths, as in TAGE~\cite{seznec2006}.
 idea~\cite{seznec2006}: partial tags identify candidate matches, and the longest match supplies the primary prediction.
 Our implementation, parameter choices, and code are our own. It has
 one untagged base table and six tagged tables ($T_1$--$T_6$) that use 4, 8,
-16, 32, 64, and 128 bits of global history.
+16, 32, 64, and 128 bits of global history. Figure~\ref{fig:custom}
+shows the lookup path.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=stealth,
+  bank/.style={draw, minimum width=0.92cm, minimum height=0.8cm,
+    align=center, inner sep=1pt}]
+\node[bank, fill=black!6] (b) at (0,0) {Base\\$4\text{K}{\times}2$};
+\foreach \i/\L in {1/4,2/8,3/16,4/32,5/64,6/128}
+  \node[bank] (t\i) at (\i*1.08,0) {$T_{\i}$\\$L{=}\L$};
+\node[draw, minimum width=7.45cm, minimum height=0.55cm, align=center]
+  (src) at (3.24,1.25) {hashed PC $a$ \;+\; folded global history};
+\foreach \n in {b,t1,t2,t3,t4,t5,t6}
+  \draw[->] (src.south -| \n) -- (\n.north);
+\node[draw, minimum width=7.45cm, minimum height=0.55cm, align=center]
+  (sel) at (3.24,-1.3) {provider = longest tag match;
+  alternate = next match or base};
+\foreach \n in {b,t1,t2,t3,t4,t5,t6}
+  \draw[->] (\n.south) -- (sel.north -| \n);
+\node[draw, rounded corners, align=center] (out) at (3.24,-2.35)
+  {prediction (alternate if provider is weak and new)};
+\draw[->] (sel) -- (out);
+\end{tikzpicture}
+\caption{Lookup path of the Custom predictor. Each tagged entry holds a
+10-bit tag, a valid bit, a 3-bit counter, and a 2-bit usefulness counter.}
+\label{fig:custom}
+\end{figure}
 
 \emph{Base table.} A hashed address $a = \mathrm{PC} \oplus
 (\mathrm{PC} \gg 13)$ indexes 4,096 two-bit counters with its low 12 bits.
@@ -225,6 +316,26 @@ the current tag, sets the valid bit, initializes the direction counter weakly
 toward the actual outcome, and stops. The clock advances on every branch.
 When it wraps after $2^{18}$ branches, every nonzero usefulness counter is
 decremented.
+
+\emph{Example.} Suppose $T_2$ and $T_5$ both hold a matching tag for the
+current branch. $T_5$ is the provider and $T_2$ supplies the alternate. If
+the $T_5$ entry was allocated recently, so its counter is weak and its
+usefulness is zero, and the alternate preference is at least 8, the
+predictor follows $T_2$. If the final prediction is wrong, the allocation
+scan considers only $T_6$, the one bank with a longer history than the
+provider, so the clock-based skip does not apply.
+
+\emph{Design rationale.} The tagged tables take 85.3\% of the state
+because they hold the contexts that a per-branch bias cannot predict. The
+base table needs only enough entries to give most static branches their
+own counter. Doubling the history length from bank to bank lets six banks
+span correlations from 4 to 128 branches back, where linearly spaced
+lengths would need many more banks for the same span. With a 10-bit tag, an
+unrelated context that reaches a valid entry matches its tag with a
+probability of roughly $2^{-10}$ if the hash spreads contexts evenly. The
+three-bit counters give tagged entries more hysteresis than two-bit counters
+do, and the two middle states identify entries that have seen little
+evidence.
 
 \emph{Advantages.} Geometric history lengths let one predictor cover both
 short patterns and correlations that reach back 128 branches. A misprediction can allocate a longer-history entry even when the
@@ -283,7 +394,7 @@ Alternate preference counter & 4 \\
 \subsection{Method and trace-wide results}
 
 We evaluated Gshare with 13 bits of global history, Tournament with the
-9:10:10 configuration, and Custom on the six course traces~\cite{cse240a}.
+\texttt{9:10:10} configuration, and Custom on the six course traces~\cite{cse240a}.
 Each run began from a fresh predictor state and counted every conditional
 branch. The simulator predicted before training on the actual outcome.
 We report misprediction rates as percentages of branches. Accuracy is
@@ -399,7 +510,8 @@ points, the largest reduction. The restricted and full lookups agreed on
 \paragraph{\texttt{fp\_2} and \texttt{mm\_1}}
 The long-history banks supplied 2.42\% of predictions on \texttt{fp\_2}.
 Including these banks in the fixed-state lookup prevented 17,872 net errors
-on \texttt{fp\_2} and 63,950 on \texttt{mm\_1}. The per-address comparison
+on \texttt{fp\_2} and 63,950 on \texttt{mm\_1}
+(Table~\ref{tab:appendix-pairs}). The per-address comparison
 highlights individual branches that improved relative to the baselines.
 On \texttt{fp\_2}, PC
 \texttt{0x40a78c} alone contributed 22,358
@@ -479,14 +591,16 @@ hardware cost and timing models.
 
 \subsection{Setup and reproduction}
 
+{\sloppy
 We replayed six course-provided address and outcome traces in their original
 order. Each predictor started from its specified initial state for each
 trace, and we counted every branch, including the initial period before the
-predictor had learned any patterns. We used \texttt{--gshare:13},
-\texttt{--tournament:9:10:10}, and \texttt{--custom}. The runs used Apple
-clang 21.0.0 on arm64 macOS with \texttt{-O3 -std=c99 -Werror}. The measurement
+predictor had learned any patterns. We used \mbox{\texttt{-{}-gshare:13}},
+\mbox{\texttt{-{}-tournament:9:10:10}}, and \mbox{\texttt{-{}-custom}}. The runs used Apple
+clang 21.0.0 on arm64 macOS with \mbox{\texttt{-O3}} \mbox{\texttt{-std=c99}} \mbox{\texttt{-Werror}}. The measurement
 script ran under Python 3.15.0. We generated the figures with ReportLab 4.4.9.
-From the repository root:
+From the repository root:\par}
+
 
 {\small
 \begin{verbatim}
@@ -588,17 +702,11 @@ the Introduction and Implementation. The simulator scored predictions
 against the outcomes supplied in the traces. We computed the reported
 rates and plots from the resulting integer counts.
 
-During development, we identified a variable-control issue in the AI's 
-initial approach to evaluating history length, which attempted to simulate 
-shorter histories by assigning several banks the same history length. 
-Rather than isolating history length alone, that modification introduced 
-confounding effects: it altered the underlying folded histories and forced 
-multiple banks to share identical history spans, distorting how tag matches 
-interacted and competed across tables. To establish a cleaner comparison, we 
-revised the diagnostic to evaluate two lookup paths against the exact same 
-internal state within a single full-model run---one querying all banks and the 
-other excluding the long-history banks. This design isolates the immediate, in-state 
-effect of accessing the long-history banks, though with an important caveat: an 
-independently trained short-history predictor would evolve differently, learning 
-distinct table contents and preferences over time.
+During development, we found a variable-control problem in the AI's first
+attempt to evaluate history length, which assigned several banks the same
+history length. That change also altered the folded histories and how tag
+matches competed across banks, so it did not isolate history length. We
+replaced it with the fixed-state diagnostic in Section~A.2, which compares two
+lookups against the same internal state in one full run. An independently
+trained short-history predictor could still evolve differently.
 \end{document}
