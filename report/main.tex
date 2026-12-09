@@ -396,7 +396,7 @@ supplied 4.29\% of final predictions and lowered the error rate by 2.121
 points, the largest reduction. The restricted and full lookups agreed on
 99.81\% of branches on \texttt{int\_2}.
 
-\paragraph{\texttt{fp\_2} and \texttt{mm\_1}.}
+\paragraph{\texttt{fp\_2} and \texttt{mm\_1}}
 The long-history banks supplied 2.42\% of predictions on \texttt{fp\_2}.
 Including these banks in the fixed-state lookup prevented 17,872 net errors
 on \texttt{fp\_2} and 63,950 on \texttt{mm\_1}. The per-address comparison
@@ -431,7 +431,7 @@ history at those PCs had a consistent direction, whereas the shorter
 histories included mixed outcomes. This is an offline description of the
 observed trace and does not estimate online predictor accuracy.
 
-\paragraph{\texttt{int\_1} and \texttt{mm\_2}.}
+\paragraph{\texttt{int\_1} and \texttt{mm\_2}}
 For \texttt{int\_1}, Table~\ref{tab:sources} shows 70,161 net corrections
 from the base table and 111,360 from the 4--32-bit banks. Together these
 categories account for 181,521 of the 194,876 net corrections against
@@ -596,7 +596,7 @@ confounding effects: it altered the underlying folded histories and forced
 multiple banks to share identical history spans, distorting how tag matches 
 interacted and competed across tables. To establish a cleaner comparison, we 
 revised the diagnostic to evaluate two lookup paths against the exact same 
-internal state within a single full-model run—one querying all banks and the 
+internal state within a single full-model run---one querying all banks and the 
 other excluding the long-history banks. This design isolates the immediate, in-state 
 effect of accessing the long-history banks, though with an important caveat: an 
 independently trained short-history predictor would evolve differently, learning 
