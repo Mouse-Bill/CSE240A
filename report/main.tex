@@ -326,12 +326,12 @@ scan considers only $T_6$, the one bank with a longer history than the
 provider, so the clock-based skip does not apply.
 
 \emph{Design rationale.} The tagged tables take 85.3\% of the state
-because they hold the contexts that a per-branch bias cannot predict. The
-base table needs only enough entries to give most static branches their
-own counter. Doubling the history length from bank to bank lets six banks
-span correlations from 4 to 128 branches back, where linearly spaced
-lengths would need many more banks for the same span. With a 10-bit tag, an
-unrelated context that reaches a valid entry matches its tag with a
+because they hold the contexts that a per-branch bias cannot predict. The 
+base table provides a low-cost estimate of branch bias, with collisions 
+between PCs that hash to the same entry. Doubling the history length from 
+bank to bank lets six banks span correlations from 4 to 128 branches back, where 
+linearly spaced lengths would need many more banks for the same span. With a 
+10-bit tag, an unrelated context that reaches a valid entry matches its tag with a
 probability of roughly $2^{-10}$ if the hash spreads contexts evenly. The
 three-bit counters give tagged entries more hysteresis than two-bit counters
 do, and the two middle states identify entries that have seen little
