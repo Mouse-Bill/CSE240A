@@ -30,24 +30,32 @@ def trace_totals(output):
     return int(branch_line.split()[-1]), int(miss_line.split()[-1])
 
 
-def history_profile(raw, pc):
+def profile_pc(raw, pc, baseline_predictions, custom_predictions):
     widths = (13, 32, 64)
     masks = [(1 << width) - 1 for width in widths]
     counts = [defaultdict(lambda: [0, 0]) for _ in widths]
     history = 0
+    executions = baseline_misses = custom_misses = 0
     with raw.open("rb") as trace:
-        for line in trace:
+        for line, baseline_guess, custom_guess in zip(
+            trace, baseline_predictions, custom_predictions
+        ):
             address, direction = line.split()
             taken = direction == b"1"
             if address == pc:
+                executions += 1
+                baseline_misses += baseline_guess != direction[0]
+                custom_misses += custom_guess != direction[0]
                 for groups, mask in zip(counts, masks):
                     groups[history & mask][taken] += 1
             history = ((history << 1) | taken) & masks[-1]
-    return {
+    profile = {
         width: dict(contexts=len(groups),
                     minority_outcomes=sum(min(directions) for directions in groups.values()))
         for width, groups in zip(widths, counts)
     }
+    return dict(executions=executions, baseline_misses=baseline_misses,
+                custom_misses=custom_misses, profile=profile)
 
 
 def compare_baselines(raw, original, custom, events, totals):
@@ -61,12 +69,13 @@ def compare_baselines(raw, original, custom, events, totals):
             raise RuntimeError(f"{raw}: baseline branch count differs from Custom")
         candidates.append((errors, mode, output))
     baseline_misses, mode, baseline = min(candidates)
+    baseline_predictions = baseline[:2 * branches:2]
+    custom_predictions = custom[:2 * branches:2]
     fixed, regressed = [0] * 7, [0] * 7
     net_by_pc = Counter()
     processed = 0
     with raw.open("rb") as trace:
-        predictions = zip(trace, baseline[:2 * branches:2], custom[:2 * branches:2],
-                          events)
+        predictions = zip(trace, baseline_predictions, custom_predictions, events)
         for line, baseline_guess, custom_guess, event in predictions:
             processed += 1
             pc, outcome = line.split()
@@ -83,11 +92,13 @@ def compare_baselines(raw, original, custom, events, totals):
     if processed != branches or sum(fixed) - sum(regressed) != baseline_misses - misses:
         raise RuntimeError(f"{raw}: paired error counts disagree with scoring totals")
     pc, net_fixed = net_by_pc.most_common(1)[0]
+    hotspot = profile_pc(raw, pc, baseline_predictions, custom_predictions)
+    if hotspot["baseline_misses"] - hotspot["custom_misses"] != net_fixed:
+        raise RuntimeError(f"{raw}: hotspot error counts disagree with paired counts")
     baseline_errors = {name: errors for errors, name, _ in candidates}
     return dict(mode=mode, misses=baseline_misses, baseline_errors=baseline_errors,
                 fixed=fixed, regressed=regressed,
-                top_pc=dict(address=pc.decode(), net_fixed=net_fixed,
-                            profile=history_profile(raw, pc)))
+                top_pc=dict(address=pc.decode(), net_fixed=net_fixed, **hotspot))
 
 
 def measure(trace, work, original, observer, compare):

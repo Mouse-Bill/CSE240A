@@ -405,7 +405,8 @@ On \texttt{fp\_2}, PC
 \texttt{0x40a78c} alone contributed 22,358
 net corrections against Gshare, about 63\% of the trace-wide improvement.
 On \texttt{mm\_1}, PC \texttt{0x40d29b} accounted for 17,914 net corrections
-against Tournament.
+against Tournament. Table~\ref{tab:appendix-hotspots} gives the underlying
+per-address error counts.
 
 \begin{table}[t]
 \centering
@@ -470,4 +471,130 @@ hardware cost and timing models.
 
 \bibliographystyle{ieeetr}
 \bibliography{ref}
+
+\clearpage
+\appendix
+\section{Experimental Details and AI Assistance}
+\label{sec:experiment-appendix}
+
+\subsection{Setup and reproduction}
+
+We replayed six course-provided address and outcome traces in their original
+order. Each predictor started from its specified initial state for each
+trace, and we counted every branch, including the initial period before the
+predictor had learned any patterns. We used \texttt{--gshare:13},
+\texttt{--tournament:9:10:10}, and \texttt{--custom}. The runs used Apple
+clang 21.0.0 on arm64 macOS with \texttt{-O3 -std=c99 -Werror}. The measurement
+script ran under Python 3.15.0. We generated the figures with ReportLab 4.4.9.
+From the repository root:
+
+{\small
+\begin{verbatim}
+python3 tools/measure_custom_banks.py \
+  --compare-baselines > measurements.json
+python3 tools/plot_report_figures.py \
+  measurements.json report/figures
+\end{verbatim}
+}
+
+Table~\ref{tab:appendix-errors} gives the integer counts behind the rates in
+Table~\ref{tab:rates}. Each rate divides misses by branches. The overall
+rate divides the summed misses by the summed branches.
+
+\begin{table}[h]
+\centering
+\caption{Branch counts and raw mispredictions for the scored runs.}
+\label{tab:appendix-errors}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Trace & Branches & Gshare & Tourn. & Custom \\
+\midrule
+\texttt{fp\_1}  & 1,546,797 & 12,765 & 15,329 & 11,181 \\
+\texttt{fp\_2}  & 2,422,049 & 40,641 & 78,619 & 5,307 \\
+\texttt{int\_1} & 3,771,697 & 521,958 & 476,073 & 281,197 \\
+\texttt{int\_2} & 3,755,315 & 15,776 & 15,980 & 8,974 \\
+\texttt{mm\_1}  & 3,014,850 & 201,871 & 77,802 & 2,011 \\
+\texttt{mm\_2}  & 2,563,897 & 259,929 & 217,501 & 141,043 \\
+\midrule
+Total & 17,074,605 & 1,052,940 & 881,304 & 449,713 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Fixed-state diagnostic and validation}
+
+At each branch, the diagnostic compared full Custom with a lookup that
+excluded the 64- and 128-bit banks. The lookup shared all other state and
+used the same fallback rule. Only the full predictor trained on the actual
+outcome. Table~\ref{tab:appendix-pairs} counts branches for which exactly
+one of the lookups was correct. The difference, divided by the total
+branch count, yields the rate reduction in Figure~\ref{fig:history}.
+
+\begin{table}[h]
+\centering
+\caption{Paired outcomes for the full and restricted lookups.}
+\label{tab:appendix-pairs}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Trace & Full only correct & Restricted only & Net gain \\
+\midrule
+\texttt{fp\_1}  & 2,971 & 1,761 & 1,210 \\
+\texttt{fp\_2}  & 20,121 & 2,249 & 17,872 \\
+\texttt{int\_1} & 25,533 & 6,584 & 18,949 \\
+\texttt{int\_2} & 5,926 & 1,267 & 4,659 \\
+\texttt{mm\_1}  & 64,439 & 489 & 63,950 \\
+\texttt{mm\_2}  & 8,553 & 3,223 & 5,330 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The instrumented and original executables produced identical per-branch
+predictions and summary statistics on all six traces. On a separate
+1,248-branch synthetic trace, five Gshare and five Tournament configurations
+matched an independent reference model prediction by prediction. Custom's
+incremental history folding matched direct recomputation across 8,192 updates.
+
+\paragraph{Hotspot error counts.}
+Table~\ref{tab:appendix-hotspots} reports errors at the address with the
+largest reduction on each of the two traces. Net corrections equal the
+stronger baseline's errors at that address minus Custom's.
+On \texttt{fp\_2}, the address accounted for 22,358 of the trace-wide 35,334
+net corrections (63.3\%). On \texttt{mm\_1}, the corresponding counts were
+17,914 of 75,791 (23.6\%).
+
+\begin{table}[h]
+\centering
+\caption{Mispredictions at the two hotspot addresses. The baseline is
+Gshare for \texttt{fp\_2} and Tournament for \texttt{mm\_1}.}
+\label{tab:appendix-hotspots}
+\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Trace & PC & Baseline & Custom & Net gain \\
+\midrule
+\texttt{fp\_2} & \texttt{0x40a78c} & 22,370 & 12 & 22,358 \\
+\texttt{mm\_1} & \texttt{0x40d29b} & 17,952 & 38 & 17,914 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{AI assistance}
+
+OpenAI Codex assisted with implementing the predictors, developing the
+diagnostic and plotting tools, running validation and trace experiments,
+and drafting and editing report text. Claude also assisted with drafting
+the Introduction and Implementation. The simulator scored predictions
+against the outcomes supplied in the traces. We computed the reported
+rates and plots from the resulting integer counts.
+
+During development, we questioned an initial history-length comparison
+that set several banks to the same history length. That change also
+altered the folded histories and the relationships among tag matches.
+The final diagnostic compares two lookups on the state of a
+single full-model run. Its results describe the immediate effect of
+accessing the long-history banks in that state. An independently trained
+short-history predictor could learn different table contents and preferences.
+
 \end{document}

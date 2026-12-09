@@ -18,6 +18,8 @@ python3 tools/measure_custom_banks.py --compare-baselines
 
 对各条 trace，脚本选择误预测次数较少的评分基线，并将其预测与 Custom 逐条对齐。`baseline_comparison` 中的 `fixed` 与 `regressed` 按 Base、Bank 0 到 Bank 5 统计仅 Custom 正确和仅基线正确的次数，两者之差是按最终来源分组的净纠错数。脚本还选出净纠错最多的 PC，并按更新前的 13、32 和 64 位全局历史分别对该 PC 的结果分组。每个长度输出观测到的历史值个数，以及各组少数方向次数的和。
 
+`top_pc` 还记录该地址的执行次数 `executions`、较强基线误预测次数 `baseline_misses` 和 Custom 误预测次数 `custom_misses`。两项误预测次数之差等于该地址的 `net_fixed`，可直接核对报告附录的热点地址表。
+
 ### 导出全部图表
 
 在仓库根目录运行。绘图脚本使用 Python 的 ReportLab，本次导出使用 4.4.9。下列命令重新运行六条 trace，从同一份 JSON 生成 `report/figures/` 中的两张矢量 PDF，以及中文草稿引用的 SVG。
